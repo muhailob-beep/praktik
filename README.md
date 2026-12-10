@@ -16,8 +16,8 @@
 ## Technologies
 - Client: React
 - Server: Node.js (Express)
-- Database: SQLite
-- AI Service: LLM API
+- Database: postgresSQL/Supabase
+- AI Service: -
 
 ## How to run
 Will be added later.
