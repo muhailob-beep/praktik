@@ -33,6 +33,16 @@ Content-Type: application/json
 
 ###
 
+### Send a task to the AI agent
+POST {{StudyHelper_HostAddress}}/ai/agent
+Content-Type: application/json
+
+{
+  "request": "Перевір поточну дату за допомогою get_today."
+}
+
+###
+
 ### Create a note
 POST {{StudyHelper_HostAddress}}/api/notes
 Content-Type: application/json

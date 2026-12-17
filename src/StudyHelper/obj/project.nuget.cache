@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "dgSpecHash": "rcqCLodZzh8=",
+  "dgSpecHash": "97A79OZoSRU=",
   "success": true,
   "projectFilePath": "C:\\Users\\Admin\\Desktop\\praktika1\\src\\StudyHelper\\StudyHelper.csproj",
   "expectedPackageFiles": [
@@ -20,7 +20,9 @@
     "C:\\Users\\Admin\\.nuget\\packages\\microsoft.extensions.vectordata.abstractions\\11.0.1\\microsoft.extensions.vectordata.abstractions.11.0.1.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\microsoft.ml.tokenizers\\2.0.0\\microsoft.ml.tokenizers.2.0.0.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\microsoft.openapi\\2.0.0\\microsoft.openapi.2.0.0.nupkg.sha512",
+    "C:\\Users\\Admin\\.nuget\\packages\\npgsql\\11.0.0\\npgsql.11.0.0.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\ollamasharp\\5.5.6\\ollamasharp.5.5.6.nupkg.sha512",
+    "C:\\Users\\Admin\\.nuget\\packages\\pgvector\\0.3.2\\pgvector.0.3.2.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\system.diagnostics.diagnosticsource\\11.0.1\\system.diagnostics.diagnosticsource.11.0.1.nupkg.sha512",
     "C:\\Users\\Admin\\.nuget\\packages\\system.numerics.tensors\\11.0.1\\system.numerics.tensors.11.0.1.nupkg.sha512"
   ],

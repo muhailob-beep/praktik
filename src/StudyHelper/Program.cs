@@ -33,6 +33,8 @@ builder.Services.AddSingleton<AiService>();
 
 builder.Services.AddSingleton<EmbeddingService>();
 builder.Services.AddSingleton<VectorStore>();
+builder.Services.AddScoped<AgentTools>();
+builder.Services.AddScoped<AgentService>();
 
 var app = builder.Build();
 
@@ -43,6 +45,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.MapNotes();
 
@@ -96,6 +101,27 @@ app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
 .Produces<string>(StatusCodes.Status200OK)
 .ProducesProblem(StatusCodes.Status400BadRequest)
 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+app.MapPost("/ai/agent", async Task<Results<Ok<AgentRunResponse>, ProblemHttpResult>> (
+    AgentRequest request,
+    AgentService agentService,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Request))
+    {
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Запит агента не може бути порожнім.");
+    }
+
+    var result = await agentService.RunAsync(request.Request, ct);
+    return TypedResults.Ok(result);
+})
+.WithName("RunAiAgent")
+.WithSummary("Send a task to the AI agent")
+.WithDescription("Runs the learning assistant and returns its response and executed tool actions.")
+.Produces<AgentRunResponse>(StatusCodes.Status200OK)
+.ProducesProblem(StatusCodes.Status400BadRequest);
 
 app.Run();
 

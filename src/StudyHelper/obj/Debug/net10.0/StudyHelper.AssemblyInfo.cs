@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("2c4cb03a-2405-4785-b74d-3fa667dd1169")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("StudyHelper")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c263ebc52a8fa3440c832aad36096a868032a87d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+58d13297c5d52766401504f5a55d3d27853bdf49")]
 [assembly: System.Reflection.AssemblyProductAttribute("StudyHelper")]
 [assembly: System.Reflection.AssemblyTitleAttribute("StudyHelper")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

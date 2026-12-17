@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <None Update="Prompts\ai1-system.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Prompts\ai3-system.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
