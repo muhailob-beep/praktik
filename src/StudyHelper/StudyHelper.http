@@ -33,6 +33,12 @@ Content-Type: application/json
 
 ###
 
+### Run the AI agent test (invokes get_today)
+GET {{StudyHelper_HostAddress}}/ai/agent-test
+Accept: application/json
+
+###
+
 ### Create a note
 POST {{StudyHelper_HostAddress}}/api/notes
 Content-Type: application/json

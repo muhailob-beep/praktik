@@ -50,3 +50,15 @@ C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\OllamaSharp.d
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\System.Diagnostics.DiagnosticSource.dll
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\System.Numerics.Tensors.dll
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\Prompts\ai1-system.txt
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\appsettings.Development.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\appsettings.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\notes.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\StudyHelper.staticwebassets.endpoints.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\Prompts\ai1-system.txt
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\StudyHelper.deps.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\StudyHelper.runtimeconfig.json
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\StudyHelper.dll
+C:\Users\Admin\AppData\Local\Temp\StudyHelperAgentBuild\StudyHelper.pdb
+C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\notes.json
+C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\Npgsql.dll
+C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\Pgvector.dll

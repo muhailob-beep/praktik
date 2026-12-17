@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("StudyHelper.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c263ebc52a8fa3440c832aad36096a868032a87d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+c36f01e66467573ae4280b8530adbcf9af0ea2e5")]
 [assembly: System.Reflection.AssemblyProductAttribute("StudyHelper.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("StudyHelper.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

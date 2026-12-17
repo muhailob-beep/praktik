@@ -33,6 +33,8 @@ builder.Services.AddSingleton<AiService>();
 
 builder.Services.AddSingleton<EmbeddingService>();
 builder.Services.AddSingleton<VectorStore>();
+builder.Services.AddScoped<AgentTools>();
+builder.Services.AddScoped<AgentService>();
 
 var app = builder.Build();
 
@@ -96,6 +98,20 @@ app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
 .Produces<string>(StatusCodes.Status200OK)
 .ProducesProblem(StatusCodes.Status400BadRequest)
 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+app.MapGet("/ai/agent-test", async Task<Ok<AgentRunResponse>> (
+    AgentService agentService,
+    CancellationToken ct) =>
+{
+    var result = await agentService.RunAsync(
+        "Використай інструмент get_today і повідом поточну дату.",
+        ct);
+    return TypedResults.Ok(result);
+})
+.WithName("TestAiAgent")
+.WithSummary("Run a test request through the AI agent")
+.WithDescription("Asks the agent to invoke get_today and returns the model response and executed actions.")
+.Produces<AgentRunResponse>(StatusCodes.Status200OK);
 
 app.Run();
 
