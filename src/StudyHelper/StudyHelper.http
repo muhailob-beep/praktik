@@ -1,0 +1,72 @@
+@StudyHelper_HostAddress = http://localhost:5094
+
+GET {{StudyHelper_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
+
+### Get all notes (sorted by title, A-Я)
+GET {{StudyHelper_HostAddress}}/api/notes
+Accept: application/json
+
+###
+
+### Create a note
+POST {{StudyHelper_HostAddress}}/api/notes
+Content-Type: application/json
+
+{
+  "title": "Lecture notes",
+  "text": "These notes contain at least ten characters."
+}
+
+### Missing title (400 Bad Request)
+POST {{StudyHelper_HostAddress}}/api/notes
+Content-Type: application/json
+
+{
+  "title": " ",
+  "text": "These notes contain at least ten characters."
+}
+
+### Text shorter than 10 characters (400 Bad Request)
+POST {{StudyHelper_HostAddress}}/api/notes
+Content-Type: application/json
+
+{
+  "title": "Lecture notes",
+  "text": "Too short"
+}
+
+### Update a note (replace 1 with an existing note ID)
+PUT {{StudyHelper_HostAddress}}/api/notes/1
+Content-Type: application/json
+
+{
+  "title": "Updated lecture notes",
+  "text": "Updated notes with enough text."
+}
+
+### Update a note that does not exist (404 Not Found)
+PUT {{StudyHelper_HostAddress}}/api/notes/999999
+Content-Type: application/json
+
+{
+  "title": "Missing note",
+  "text": "This request meets the minimum length."
+}
+
+### Update with text shorter than 10 characters (400 Bad Request)
+PUT {{StudyHelper_HostAddress}}/api/notes/1
+Content-Type: application/json
+
+{
+  "title": "Updated lecture notes",
+  "text": "Too short"
+}
+
+### Delete a note (replace 1 with an existing note ID)
+DELETE {{StudyHelper_HostAddress}}/api/notes/1
+
+### Delete a note that does not exist (404 Not Found)
+DELETE {{StudyHelper_HostAddress}}/api/notes/999999
