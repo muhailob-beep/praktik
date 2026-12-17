@@ -5,14 +5,20 @@ Accept: application/json
 
 ###
 
-### Test the AI assistant
-GET {{StudyHelper_HostAddress}}/ai/test
+### Get all notes (sorted by title, A-Я)
+GET {{StudyHelper_HostAddress}}/api/notes
 Accept: application/json
 
 ###
 
-### Get all notes (sorted by title, A-Я)
-GET {{StudyHelper_HostAddress}}/api/notes
+### Generate control questions for an existing note
+POST {{StudyHelper_HostAddress}}/api/notes/1/questions
+Accept: application/json
+
+###
+
+### Generate questions for a note that does not exist (404 Not Found)
+POST {{StudyHelper_HostAddress}}/api/notes/999999/questions
 Accept: application/json
 
 ###

@@ -49,3 +49,4 @@ C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\Microsoft.ML.
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\OllamaSharp.dll
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\System.Diagnostics.DiagnosticSource.dll
 C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\System.Numerics.Tensors.dll
+C:\Users\Admin\Desktop\praktika1\src\StudyHelper\bin\Debug\net10.0\Prompts\ai1-system.txt

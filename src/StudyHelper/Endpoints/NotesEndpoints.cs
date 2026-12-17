@@ -22,6 +22,39 @@ public static class NotesEndpoints
         .WithDescription("Returns all notes sorted alphabetically by title using Ukrainian collation.")
         .Produces<IReadOnlyList<NoteResponse>>(StatusCodes.Status200OK);
 
+        app.MapPost("/api/notes/{id:int}/questions",
+            async Task<Results<Ok<QuestionsResult>, NotFound, ProblemHttpResult>> (
+                int id,
+                INoteService noteService,
+                AiService aiService,
+                CancellationToken cancellationToken) =>
+            {
+                var note = await noteService.GetByIdAsync(id, cancellationToken);
+                if (note is null)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                try
+                {
+                    var questions = await aiService.GetQuestionsAsync(note.Text);
+                    return TypedResults.Ok(questions);
+                }
+                catch (AiServiceUnavailableException exception)
+                {
+                    return TypedResults.Problem(
+                        statusCode: StatusCodes.Status503ServiceUnavailable,
+                        title: exception.Message,
+                        detail: exception.Message);
+                }
+            })
+            .WithName("GenerateNoteQuestions")
+            .WithSummary("Generate control questions for a note")
+            .WithDescription("Generates exactly five Ukrainian control questions based only on the note text.")
+            .Produces<QuestionsResult>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
         app.MapPost("/api/notes", async Task<Results<Created<NoteResponse>, ValidationProblem>> (
             CreateNoteRequest request,
             INoteService noteService,
