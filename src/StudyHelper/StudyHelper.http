@@ -5,6 +5,12 @@ Accept: application/json
 
 ###
 
+### Test the AI assistant
+GET {{StudyHelper_HostAddress}}/ai/test
+Accept: application/json
+
+###
+
 ### Get all notes (sorted by title, A-Я)
 GET {{StudyHelper_HostAddress}}/api/notes
 Accept: application/json
