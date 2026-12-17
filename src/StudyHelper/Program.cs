@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+using OllamaSharp;
 using StudyHelper.Endpoints;
 using StudyHelper.Repositories;
 using StudyHelper.Services;
@@ -9,6 +11,23 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<INoteRepository, JsonNoteRepository>();
 builder.Services.AddSingleton<INoteService, NoteService>();
+builder.Services.AddSingleton<IChatClient>(serviceProvider =>
+{
+    var configuration = serviceProvider.GetRequiredService<IConfiguration>();
+    var endpoint = configuration["Ollama:Endpoint"]
+        ?? throw new InvalidOperationException("Configuration value 'Ollama:Endpoint' is required.");
+    var chatModel = configuration["Ollama:ChatModel"]
+        ?? throw new InvalidOperationException("Configuration value 'Ollama:ChatModel' is required.");
+
+    var httpClient = new HttpClient
+    {
+        BaseAddress = new Uri(endpoint),
+        Timeout = TimeSpan.FromMinutes(3)
+    };
+
+    return new OllamaApiClient(httpClient, chatModel);
+});
+builder.Services.AddSingleton<AiService>();
 
 var app = builder.Build();
 

@@ -30,6 +30,21 @@ public sealed class NoteService(INoteRepository noteRepository) : INoteService
         }
     }
 
+    public async Task<NoteResponse?> GetByIdAsync(int id, CancellationToken cancellationToken)
+    {
+        await _storageLock.WaitAsync(cancellationToken);
+        try
+        {
+            var notes = await noteRepository.LoadAsync(cancellationToken);
+            var note = notes.FirstOrDefault(existingNote => existingNote.Id == id);
+            return note is null ? null : new NoteResponse(note.Id, note.Title, note.Text);
+        }
+        finally
+        {
+            _storageLock.Release();
+        }
+    }
+
     public async Task<NoteResponse> CreateAsync(
         string title,
         string text,

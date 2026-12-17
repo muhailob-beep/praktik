@@ -11,6 +11,18 @@ Accept: application/json
 
 ###
 
+### Generate control questions for an existing note
+POST {{StudyHelper_HostAddress}}/api/notes/1/questions
+Accept: application/json
+
+###
+
+### Generate questions for a note that does not exist (404 Not Found)
+POST {{StudyHelper_HostAddress}}/api/notes/999999/questions
+Accept: application/json
+
+###
+
 ### Create a note
 POST {{StudyHelper_HostAddress}}/api/notes
 Content-Type: application/json
