@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using StudyHelper.Models;
 using StudyHelper.Repositories;
 using StudyHelper.Services;
@@ -69,7 +70,18 @@ public class NoteValidatorTests
             new Note { Id = 2, Title = "Alpha", Text = "A sufficiently long note text." },
             new Note { Id = 3, Title = "Beta", Text = "A sufficiently long note text." }
         };
-        var service = new NoteService(new InMemoryNoteRepository(notes));
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Ollama:Endpoint"] = "http://localhost:11434",
+                ["Ollama:EmbeddingModel"] = "embeddinggemma",
+                ["ConnectionStrings:Rag"] = "Host=localhost;Database=studyhelper"
+            })
+            .Build();
+        var service = new NoteService(
+            new InMemoryNoteRepository(notes),
+            new EmbeddingService(configuration),
+            new VectorStore(configuration));
 
         // Act
         var result = await service.GetAllAsync(CancellationToken.None);

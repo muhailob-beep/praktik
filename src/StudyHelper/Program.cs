@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
+using StudyHelper.Api.Ai;
 using StudyHelper.Endpoints;
 using StudyHelper.Repositories;
 using StudyHelper.Services;
@@ -29,6 +31,9 @@ builder.Services.AddSingleton<IChatClient>(serviceProvider =>
 });
 builder.Services.AddSingleton<AiService>();
 
+builder.Services.AddSingleton<EmbeddingService>();
+builder.Services.AddSingleton<VectorStore>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -48,7 +53,7 @@ var summaries = new[]
 
 app.MapGet("/weatherforecast", () =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
+    var forecast = Enumerable.Range(1, 5).Select(index =>
         new WeatherForecast
         (
             DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
@@ -59,6 +64,38 @@ app.MapGet("/weatherforecast", () =>
     return forecast;
 })
 .WithName("GetWeatherForecast");
+
+app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
+    AskQuestionRequest request,
+    AiService aiService,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question))
+    {
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Питання не може бути порожнім.");
+    }
+
+    try
+    {
+        var answer = await aiService.AskWithContextAsync(request.Question, ct: ct);
+        return TypedResults.Ok(answer);
+    }
+    catch (AiServiceUnavailableException exception)
+    {
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: exception.Message,
+            detail: exception.Message);
+    }
+})
+.WithName("AskWithContext")
+.WithSummary("Ask a question using relevant notes")
+.WithDescription("Answers in Ukrainian using matching note context without inventing facts.")
+.Produces<string>(StatusCodes.Status200OK)
+.ProducesProblem(StatusCodes.Status400BadRequest)
+.ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
 app.Run();
 

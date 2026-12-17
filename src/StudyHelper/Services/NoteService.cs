@@ -5,7 +5,10 @@ using StudyHelper.Repositories;
 
 namespace StudyHelper.Services;
 
-public sealed class NoteService(INoteRepository noteRepository) : INoteService
+public sealed class NoteService(
+    INoteRepository noteRepository,
+    EmbeddingService embeddings,
+    VectorStore vectorStore) : INoteService
 {
     private static readonly StringComparer UkrainianTitleComparer =
         StringComparer.Create(CultureInfo.GetCultureInfo("uk-UA"), ignoreCase: true);
@@ -64,6 +67,7 @@ public sealed class NoteService(INoteRepository noteRepository) : INoteService
 
             notes.Add(note);
             await noteRepository.SaveAsync(notes, cancellationToken);
+            await IndexNoteAsync(note, cancellationToken);
 
             return new NoteResponse(note.Id, note.Title, note.Text);
         }
@@ -93,6 +97,7 @@ public sealed class NoteService(INoteRepository noteRepository) : INoteService
             note.Text = text;
 
             await noteRepository.SaveAsync(notes, cancellationToken);
+            await IndexNoteAsync(note, cancellationToken);
 
             return new NoteResponse(note.Id, note.Title, note.Text);
         }
@@ -116,11 +121,19 @@ public sealed class NoteService(INoteRepository noteRepository) : INoteService
 
             notes.Remove(note);
             await noteRepository.SaveAsync(notes, cancellationToken);
+            await vectorStore.DeleteAsync(id, cancellationToken);
             return true;
         }
         finally
         {
             _storageLock.Release();
         }
+    }
+
+    private async Task IndexNoteAsync(Note note, CancellationToken cancellationToken)
+    {
+        var content = $"Title: {note.Title}. Text: {note.Text}";
+        var vector = await embeddings.CreateAsync(content, cancellationToken);
+        await vectorStore.SaveAsync(note.Id, content, vector, cancellationToken);
     }
 }

@@ -23,6 +23,16 @@ Accept: application/json
 
 ###
 
+### Ask a question using relevant notes
+POST {{StudyHelper_HostAddress}}/ai/ask
+Content-Type: application/json
+
+{
+  "question": "Які основні поняття описані в нотатках?"
+}
+
+###
+
 ### Create a note
 POST {{StudyHelper_HostAddress}}/api/notes
 Content-Type: application/json
