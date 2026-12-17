@@ -46,6 +46,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapNotes();
 
 var summaries = new[]
@@ -99,19 +102,26 @@ app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
 .ProducesProblem(StatusCodes.Status400BadRequest)
 .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
-app.MapGet("/ai/agent-test", async Task<Ok<AgentRunResponse>> (
+app.MapPost("/ai/agent", async Task<Results<Ok<AgentRunResponse>, ProblemHttpResult>> (
+    AgentRequest request,
     AgentService agentService,
     CancellationToken ct) =>
 {
-    var result = await agentService.RunAsync(
-        "Використай інструмент get_today і повідом поточну дату.",
-        ct);
+    if (string.IsNullOrWhiteSpace(request.Request))
+    {
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Запит агента не може бути порожнім.");
+    }
+
+    var result = await agentService.RunAsync(request.Request, ct);
     return TypedResults.Ok(result);
 })
-.WithName("TestAiAgent")
-.WithSummary("Run a test request through the AI agent")
-.WithDescription("Asks the agent to invoke get_today and returns the model response and executed actions.")
-.Produces<AgentRunResponse>(StatusCodes.Status200OK);
+.WithName("RunAiAgent")
+.WithSummary("Send a task to the AI agent")
+.WithDescription("Runs the learning assistant and returns its response and executed tool actions.")
+.Produces<AgentRunResponse>(StatusCodes.Status200OK)
+.ProducesProblem(StatusCodes.Status400BadRequest);
 
 app.Run();
 

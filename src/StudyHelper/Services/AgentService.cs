@@ -7,6 +7,8 @@ namespace StudyHelper.Services;
 public sealed class AgentService(IChatClient chat, AgentTools tools)
 {
     public const int MaximumIterationsPerRequest = 5;
+    private readonly string _systemPrompt = File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory, "Prompts", "ai3-system.txt"));
 
     public async Task<AgentRunResponse> RunAsync(
         string request,
@@ -19,14 +21,30 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
                 Name = "get_today",
                 Description = "Повертає поточну дату у форматі yyyy-MM-dd"
             });
+        var searchNotes = AIFunctionFactory.Create(
+            tools.SearchNotesAsync,
+            new AIFunctionFactoryOptions
+            {
+                Name = "search_notes",
+                Description = "Шукає релевантні навчальні нотатки за текстовим запитом."
+            });
+        var createNote = AIFunctionFactory.Create(
+            tools.CreateNoteAsync,
+            new AIFunctionFactoryOptions
+            {
+                Name = "create_note",
+                Description = "Створює навчальну нотатку з назвою та текстом, що відповідають вимогам."
+            });
         var functions = new Dictionary<string, AIFunction>(StringComparer.Ordinal)
         {
-            [getToday.Name] = getToday
+            [getToday.Name] = getToday,
+            [searchNotes.Name] = searchNotes,
+            [createNote.Name] = createNote
         };
-        var chatOptions = new ChatOptions { Tools = [getToday] };
+        var chatOptions = new ChatOptions { Tools = [getToday, searchNotes, createNote] };
         var messages = new List<ChatMessage>
         {
-            new(ChatRole.System, "Відповідай українською мовою. Використовуй інструменти, коли це доречно."),
+            new(ChatRole.System, _systemPrompt),
             new(ChatRole.User, request)
         };
         var actions = new List<AgentAction>();
@@ -75,14 +93,21 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
 
             if (actions.Count >= MaximumIterationsPerRequest)
             {
-                var finalResponse = await chat.GetResponseAsync(
-                    messages,
-                    new ChatOptions { ToolMode = ChatToolMode.None },
-                    cancellationToken);
-                return new AgentRunResponse(finalResponse.Text, actions);
+                return await CompleteAsync(messages, actions, cancellationToken);
             }
         }
 
+        return await CompleteAsync(messages, actions, cancellationToken);
+    }
+
+    private async Task<AgentRunResponse> CompleteAsync(
+        List<ChatMessage> messages,
+        IReadOnlyList<AgentAction> actions,
+        CancellationToken cancellationToken)
+    {
+        messages.Add(new ChatMessage(
+            ChatRole.User,
+            "Ліміт ітерацій виклику інструментів досягнуто. Заверши відповідь лише на основі вже отриманих результатів."));
         var completion = await chat.GetResponseAsync(
             messages,
             new ChatOptions { ToolMode = ChatToolMode.None },

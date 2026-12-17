@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="uk">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>StudyHelper — AI-помічник</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/agent.js" defer></script>
+</head>
+<body>
+    <main class="page-shell">
+        <header class="topbar">
+            <a class="brand" href="/" aria-label="StudyHelper — головна">
+                <span class="brand-mark" aria-hidden="true">S</span>
+                <span>StudyHelper</span>
+            </a>
+            <span class="topbar-label">AI-ПОМІЧНИК</span>
+        </header>
+
+        <section class="hero" aria-labelledby="page-title">
+            <p class="eyebrow"><span class="status-dot"></span> Твій навчальний простір</p>
+            <h1 id="page-title">Вчись із розумним помічником</h1>
+            <p class="hero-copy">
+                Постав запитання, попроси пояснення або створи нотатку.
+                Помічник працює з твоїми конспектами та показує, які інструменти використав.
+            </p>
+        </section>
+
+        <section class="workspace" aria-label="Чат із навчальним помічником">
+            <form id="agent-form" class="prompt-card">
+                <div class="prompt-heading">
+                    <label for="agent-request">Що будемо вивчати?</label>
+                    <span class="prompt-hint">Відповідь українською</span>
+                </div>
+                <textarea
+                    id="agent-request"
+                    name="request"
+                    rows="4"
+                    placeholder="Наприклад: поясни принципи ООП і допоможи скласти план повторення"
+                    required></textarea>
+                <div class="prompt-footer">
+                    <button id="example-button" class="example-button" type="button">
+                        <span aria-hidden="true">↳</span>
+                        Підставити приклад про ООП
+                    </button>
+                    <button id="submit-button" class="submit-button" type="submit">
+                        <span>Запитати помічника</span>
+                        <span class="send-icon" aria-hidden="true">→</span>
+                    </button>
+                </div>
+            </form>
+
+            <p id="loading-status" class="loading-status" role="status" aria-live="polite" hidden>
+                <span class="spinner" aria-hidden="true"></span>
+                Помічник опрацьовує запит…
+            </p>
+            <p id="error-message" class="error-message" role="alert" hidden></p>
+
+            <section id="result-panel" class="result-panel" aria-live="polite" hidden>
+                <article class="answer-card">
+                    <div class="section-heading">
+                        <span class="section-icon answer-icon" aria-hidden="true">✦</span>
+                        <div>
+                            <p class="section-kicker">ВІДПОВІДЬ</p>
+                            <h2>Твій результат</h2>
+                        </div>
+                    </div>
+                    <div id="agent-response" class="answer-content"></div>
+                </article>
+
+                <article class="actions-card">
+                    <div class="section-heading">
+                        <span class="section-icon actions-icon" aria-hidden="true">⌘</span>
+                        <div>
+                            <p class="section-kicker">ПРОЗОРІСТЬ</p>
+                            <h2>Виконані дії</h2>
+                        </div>
+                    </div>
+                    <div id="actions-list" class="actions-list"></div>
+                </article>
+            </section>
+        </section>
+
+        <footer class="page-footer">
+            <span>Навчайся у власному темпі</span>
+            <span>StudyHelper <span aria-hidden="true">·</span> AI-агент</span>
+        </footer>
+    </main>
+</body>
+</html>

@@ -33,9 +33,13 @@ Content-Type: application/json
 
 ###
 
-### Run the AI agent test (invokes get_today)
-GET {{StudyHelper_HostAddress}}/ai/agent-test
-Accept: application/json
+### Send a task to the AI agent
+POST {{StudyHelper_HostAddress}}/ai/agent
+Content-Type: application/json
+
+{
+  "request": "Перевір поточну дату за допомогою get_today."
+}
 
 ###
 
