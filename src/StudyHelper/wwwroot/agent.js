@@ -32,7 +32,23 @@ form.addEventListener("submit", async (event) => {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ request })
         });
-        const payload = await response.json();
+
+        if (response.status === 503) {
+            throw new Error("AI-функція тимчасово недоступна, решта застосунку працює");
+        }
+        if (response.status === 429) {
+            throw new Error("Забагато запитів, спробуйте за хвилину");
+        }
+
+        const responseBody = await response.text();
+        let payload = {};
+        if (responseBody) {
+            try {
+                payload = JSON.parse(responseBody);
+            } catch {
+                payload = { detail: responseBody };
+            }
+        }
 
         if (!response.ok) {
             throw new Error(payload.detail || payload.title || "Не вдалося отримати відповідь від агента.");

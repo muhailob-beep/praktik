@@ -1,10 +1,14 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
 using StudyHelper.Api.Ai;
 
 namespace StudyHelper.Services;
 
-public sealed class AgentService(IChatClient chat, AgentTools tools)
+public sealed class AgentService(
+    IChatClient chat,
+    AgentTools tools,
+    ILogger<AgentService> logger)
 {
     public const int MaximumIterationsPerRequest = 5;
     private readonly string _systemPrompt = File.ReadAllText(
@@ -14,6 +18,9 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
         string request,
         CancellationToken cancellationToken = default)
     {
+        var stopwatch = Stopwatch.StartNew();
+        long inputTokens = 0;
+        long outputTokens = 0;
         var getToday = AIFunctionFactory.Create(
             tools.GetToday,
             new AIFunctionFactoryOptions
@@ -41,17 +48,23 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
             [searchNotes.Name] = searchNotes,
             [createNote.Name] = createNote
         };
-        var chatOptions = new ChatOptions { Tools = [getToday, searchNotes, createNote] };
+        var chatOptions = new ChatOptions
+        {
+            Tools = [getToday, searchNotes, createNote],
+            MaxOutputTokens = 500
+        };
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, _systemPrompt),
-            new(ChatRole.User, request)
+            new(ChatRole.User, PromptData.Wrap("user_request", request))
         };
         var actions = new List<AgentAction>();
 
         for (var iteration = 0; iteration < MaximumIterationsPerRequest; iteration++)
         {
             var response = await chat.GetResponseAsync(messages, chatOptions, cancellationToken);
+            inputTokens += response.Usage?.InputTokenCount ?? 0L;
+            outputTokens += response.Usage?.OutputTokenCount ?? 0L;
             messages.AddRange(response.Messages);
 
             var functionCalls = response.Messages
@@ -61,6 +74,7 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
 
             if (functionCalls.Length == 0)
             {
+                LogUsage(stopwatch, inputTokens, outputTokens);
                 return new AgentRunResponse(response.Text, actions);
             }
 
@@ -93,16 +107,31 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
 
             if (actions.Count >= MaximumIterationsPerRequest)
             {
-                return await CompleteAsync(messages, actions, cancellationToken);
+                return await CompleteAsync(
+                    messages,
+                    actions,
+                    stopwatch,
+                    inputTokens,
+                    outputTokens,
+                    cancellationToken);
             }
         }
 
-        return await CompleteAsync(messages, actions, cancellationToken);
+        return await CompleteAsync(
+            messages,
+            actions,
+            stopwatch,
+            inputTokens,
+            outputTokens,
+            cancellationToken);
     }
 
     private async Task<AgentRunResponse> CompleteAsync(
         List<ChatMessage> messages,
         IReadOnlyList<AgentAction> actions,
+        Stopwatch stopwatch,
+        long inputTokens,
+        long outputTokens,
         CancellationToken cancellationToken)
     {
         messages.Add(new ChatMessage(
@@ -110,8 +139,12 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
             "Ліміт ітерацій виклику інструментів досягнуто. Заверши відповідь лише на основі вже отриманих результатів."));
         var completion = await chat.GetResponseAsync(
             messages,
-            new ChatOptions { ToolMode = ChatToolMode.None },
+            new ChatOptions { ToolMode = ChatToolMode.None, MaxOutputTokens = 500 },
             cancellationToken);
+        LogUsage(
+            stopwatch,
+            inputTokens + (completion.Usage?.InputTokenCount ?? 0L),
+            outputTokens + (completion.Usage?.OutputTokenCount ?? 0L));
         return new AgentRunResponse(completion.Text, actions);
     }
 
@@ -122,6 +155,21 @@ public sealed class AgentService(IChatClient chat, AgentTools tools)
     {
         messages.Add(new ChatMessage(
             ChatRole.Tool,
-            new List<AIContent> { new FunctionResultContent(callId, result) }));
+            new List<AIContent>
+            {
+                new FunctionResultContent(
+                    callId,
+                    PromptData.Wrap("tool_result", result?.ToString() ?? string.Empty))
+            }));
+    }
+
+    private void LogUsage(Stopwatch stopwatch, long inputTokens, long outputTokens)
+    {
+        logger.LogInformation(
+            "AI {Feature}: {Ms} ms, input {In} tokens, output {Out} tokens",
+            "ai-3",
+            stopwatch.ElapsedMilliseconds,
+            inputTokens,
+            outputTokens);
     }
 }

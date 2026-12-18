@@ -80,7 +80,7 @@ public class NoteValidatorTests
             .Build();
         var service = new NoteService(
             new InMemoryNoteRepository(notes),
-            new EmbeddingService(configuration),
+            new EmbeddingService(configuration, new TestHttpClientFactory()),
             new VectorStore(configuration));
 
         // Act
@@ -99,5 +99,11 @@ public class NoteValidatorTests
             IReadOnlyCollection<Note> notes,
             CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
+    }
+
+    private sealed class TestHttpClientFactory : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) =>
+            new() { BaseAddress = new Uri("http://localhost:11434") };
     }
 }

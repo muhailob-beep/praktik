@@ -5,10 +5,10 @@ public class EmbeddingService
 {
     private readonly IEmbeddingGenerator<string, Embedding<float>> _gen;
 
-    public EmbeddingService(IConfiguration config)
+    public EmbeddingService(IConfiguration config, IHttpClientFactory httpClientFactory)
     {
         _gen = new OllamaApiClient(
-            new Uri(config["Ollama:Endpoint"]!),
+            httpClientFactory.CreateClient("ollama"),
             config["Ollama:EmbeddingModel"]!);
     }
 

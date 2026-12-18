@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -12,24 +13,42 @@ public sealed class AiService
     private readonly IChatClient _chat;
     private readonly EmbeddingService _embeddings;
     private readonly VectorStore _vectorStore;
+    private readonly ILogger<AiService> _logger;
     private readonly string _ai1Prompt;
+    private readonly string _ai2Prompt;
 
     public AiService(
         IChatClient chat,
         EmbeddingService embeddings,
-        VectorStore vectorStore)
+        VectorStore vectorStore,
+        ILogger<AiService> logger)
     {
         _chat = chat;
         _embeddings = embeddings;
         _vectorStore = vectorStore;
+        _logger = logger;
         var promptPath = Path.Combine(AppContext.BaseDirectory, "Prompts", "ai1-system.txt");
         _ai1Prompt = File.ReadAllText(promptPath);
+        var ai2PromptPath = Path.Combine(AppContext.BaseDirectory, "Prompts", "ai2-system.txt");
+        _ai2Prompt = File.ReadAllText(ai2PromptPath);
     }
 
-    public async Task<string> AskAsync(string instructions, string userText)
+    public async Task<string> AskAsync(
+        string instructions,
+        string userText,
+        CancellationToken cancellationToken = default)
     {
+        var stopwatch = Stopwatch.StartNew();
         var agent = _chat.AsAIAgent(instructions: instructions);
-        var response = await agent.RunAsync(userText);
+        var response = await agent.RunAsync(
+            PromptData.Wrap("user_text", userText),
+            options: new ChatClientAgentRunOptions(new ChatOptions { MaxOutputTokens = 500 }),
+            cancellationToken: cancellationToken);
+        LogUsage(
+            "ai-1",
+            stopwatch,
+            response.Usage?.InputTokenCount ?? 0L,
+            response.Usage?.OutputTokenCount ?? 0L);
         return response.Text;
     }
 
@@ -38,6 +57,7 @@ public sealed class AiService
         int topK = 3,
         CancellationToken ct = default)
     {
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var queryVector = await _embeddings.CreateAsync(question, ct);
@@ -48,35 +68,50 @@ public sealed class AiService
                     "\n\n",
                     notes.Select((note, index) => $"Нотатка {index + 1}:\n{note}"));
 
-            var prompt = $"""
-                Відповідай українською мовою, спираючись лише на наведені нотатки.
-                Не вигадуй фактів і не додавай інформацію з інших джерел.
-                Якщо нотатки не містять відповіді, прямо скажи, що в них недостатньо інформації.
-
-                Контекст:
-                {context}
-
-                Запитання: {question}
-                """;
-            var response = await _chat.GetResponseAsync(prompt, cancellationToken: ct);
+            var userMessage = string.Join(
+                "\n",
+                PromptData.Wrap("context", context),
+                PromptData.Wrap("question", question));
+            var response = await _chat.GetResponseAsync(
+                [
+                    new ChatMessage(ChatRole.System, _ai2Prompt),
+                    new ChatMessage(ChatRole.User, userMessage)
+                ],
+                new ChatOptions { MaxOutputTokens = 500 },
+                ct);
+            LogUsage(
+                "ai-2",
+                stopwatch,
+                response.Usage?.InputTokenCount ?? 0L,
+                response.Usage?.OutputTokenCount ?? 0L);
             return response.Text;
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or TaskCanceledException or JsonException)
+            exception is HttpRequestException or JsonException
+            || exception is TaskCanceledException && !ct.IsCancellationRequested)
         {
             throw new AiServiceUnavailableException(UnavailableMessage, exception);
         }
     }
 
-    public async Task<QuestionsResult> GetQuestionsAsync(string noteText)
+    public async Task<QuestionsResult> GetQuestionsAsync(
+        string noteText,
+        CancellationToken cancellationToken = default)
     {
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             var agent = new ChatClientAgent(_chat, instructions: _ai1Prompt);
             var response = await agent.RunAsync<QuestionsResult>(
-                noteText,
+                PromptData.Wrap("user_text", noteText),
                 options: new ChatClientAgentRunOptions(
-                    new ChatOptions { Temperature = 0.2f }));
+                    new ChatOptions { Temperature = 0.2f, MaxOutputTokens = 500 }),
+                cancellationToken: cancellationToken);
+            LogUsage(
+                "ai-1",
+                stopwatch,
+                response.Usage?.InputTokenCount ?? 0L,
+                response.Usage?.OutputTokenCount ?? 0L);
             var result = response.Result;
 
             if (result?.Questions is not { Count: 5 })
@@ -87,9 +122,20 @@ public sealed class AiService
             return result;
         }
         catch (Exception exception) when (
-            exception is HttpRequestException or TaskCanceledException or JsonException)
+            exception is HttpRequestException or JsonException
+            || exception is TaskCanceledException && !cancellationToken.IsCancellationRequested)
         {
             throw new AiServiceUnavailableException(UnavailableMessage, exception);
         }
+    }
+
+    private void LogUsage(string feature, Stopwatch stopwatch, long inputTokens, long outputTokens)
+    {
+        _logger.LogInformation(
+            "AI {Feature}: {Ms} ms, input {In} tokens, output {Out} tokens",
+            feature,
+            stopwatch.ElapsedMilliseconds,
+            inputTokens,
+            outputTokens);
     }
 }
