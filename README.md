@@ -1,55 +1,48 @@
 # StudyHelper
 
-StudyHelper — вебзастосунок для здобувачів освіти: зберігає навчальні конспекти та допомагає готуватися до занять за допомогою AI.
+A web application for students to manage study notes with built-in AI features for quiz generation, RAG-based Q&A, and revision planning.
 
-## Можливості
+## Features
 
-- Створення, перегляд, редагування та видалення конспектів.
-- Генерація п'яти контрольних запитань за текстом конспекту.
-- Пошук відповідей за контекстом нотаток через векторний індекс.
-- AI-агент для навчання з інструментами `get_today`, `search_notes` і `create_note`.
-- Валідація нових нотаток агента: назва не може бути порожньою, текст після обрізання пробілів має містити щонайменше 10 символів.
-- Для агента не передбачено інструмента видалення нотаток.
-- UI агента на головній сторінці показує відповідь і виконані дії з аргументами.
+- CRUD management for study notes.
+- **AI-1:** Generate five quiz questions from a note.
+- **AI-2:** Ask questions using saved notes as RAG context.
+- **AI-3:** Get revision help from an AI agent with `get_today`, `search_notes`, and `create_note` tools.
+- **Reliability and security:** HTTP resilience with timeouts, retries, and a circuit breaker; rate limiting (10 requests/minute); structured token and duration logging; prompt-injection protection using tagged data and `SECURITY` rules; and a development-only evaluation endpoint at `/ai/eval` (reported pass rate: 5/5).
 
-## День 6 — AI-інтеграція III
+## Tech stack
 
-Агент використовує системний промпт [`Prompts/ai3-system.txt`](./src/StudyHelper/Prompts/ai3-system.txt) і має ліміт до п'яти ітерацій виклику інструментів на один запит. Його дії повертаються в полі `Actions`.
+- C# and ASP.NET Core Minimal APIs (.NET 10)
+- PostgreSQL with pgvector
+- Ollama for local LLM and embedding models
+- Microsoft.Extensions.Http.Resilience
+- xUnit
 
-API агента: `POST /ai/agent`, тіло запиту:
+## How to run
 
-```json
-{
-  "request": "Підготуй мене до теми ООП: склади план повторення"
-}
+Prerequisites: .NET 10 SDK, Ollama with `qwen3:4b-instruct` and `embeddinggemma`, and PostgreSQL with pgvector configured through `ConnectionStrings:Rag`.
+
+1. Start Ollama locally at `127.0.0.1:11434`.
+2. Run the application from the repository root:
+
+   ```sh
+   dotnet run --project src/StudyHelper/StudyHelper.csproj
+   ```
+
+The web app is available at `http://localhost:5094` with the default HTTP launch profile.
+
+## Tests
+
+```sh
+dotnet test tests/StudyHelper.Tests/StudyHelper.Tests.csproj
 ```
 
-Вебінтерфейс доступний на `/` після запуску застосунку.
+## What I learned
 
-## Надійність і безпека AI
+- Integrating local LLMs with ASP.NET Core and generating structured output.
+- Building RAG pipelines and AI agents with tool calling.
+- Hardening AI features against failures, abuse, and prompt injection.
 
-- Таймаути, retry та circuit breaker налаштовано через `Microsoft.Extensions.Http.Resilience`; при недоступності AI повертається HTTP 503.
-- Вивід обмежено `MaxOutputTokens = 500`, довжину вводу — до 1000 символів для запитання/запиту агента та до 4000 для конспекту, rate limiter — до 10 req/min (HTTP 429).
-- Структуроване логування фіксує час і токени для AI-функцій без паролів і повного тексту користувача.
-- Prompt injection обмежується тегами `<user_text>`, `<context>`, `<question>`, `<user_request>`, `<tool_result>` та розділом `SECURITY` у системних промптах.
-- Набір `Eval/ai1-cases.json` запускається через dev-ендпоінт `GET /ai/eval`; результат оцінювання — Pass rate: 5/5.
+## Author
 
-## Технології
-
-- UI: HTML, CSS, JavaScript (статичні файли).
-- API: C#, .NET 10, ASP.NET Core Minimal APIs.
-- Нотатки: JSON-репозиторій; семантичний індекс — PostgreSQL із pgvector.
-- AI та ембедінги: локальний Ollama.
-
-## Налаштування й запуск
-
-Потрібні .NET 10 SDK, запущений Ollama з моделями `qwen3:4b-instruct` та `embeddinggemma`, а також доступний PostgreSQL із pgvector і таблицею `record_embeddings`.
-
-Налаштуйте `ConnectionStrings:Rag` через User Secrets або змінні середовища; секрети не зберігайте у файлах репозиторію.
-
-```powershell
-cd src/StudyHelper
-dotnet run
-```
-
-За профілем запуску HTTP застосунок доступний на `http://localhost:5094`. UI — на кореневому шляху `/`.
+Mykhailo Beleviat - [GitHub](https://github.com/muhailob-beep) - [Portfolio](https://muhailob-beep.github.io)
