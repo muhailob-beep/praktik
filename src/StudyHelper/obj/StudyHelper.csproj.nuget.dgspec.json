@@ -64,6 +64,10 @@
               "target": "Package",
               "version": "[11.0.1, )"
             },
+            "Microsoft.Extensions.Http.Resilience": {
+              "target": "Package",
+              "version": "[11.1.0, )"
+            },
             "Npgsql": {
               "target": "Package",
               "version": "[11.0.0, )"

@@ -23,10 +23,11 @@ public static class NotesEndpoints
         .Produces<IReadOnlyList<NoteResponse>>(StatusCodes.Status200OK);
 
         app.MapPost("/api/notes/{id:int}/questions",
-            async Task<Results<Ok<QuestionsResult>, NotFound, ProblemHttpResult>> (
+            async Task<IResult> (
                 int id,
                 INoteService noteService,
                 AiService aiService,
+                ILogger<AiService> logger,
                 CancellationToken cancellationToken) =>
             {
                 var note = await noteService.GetByIdAsync(id, cancellationToken);
@@ -35,17 +36,20 @@ public static class NotesEndpoints
                     return TypedResults.NotFound();
                 }
 
+                if (note.Text.Length > 4000)
+                {
+                    return Results.BadRequest("Text is too long");
+                }
+
                 try
                 {
-                    var questions = await aiService.GetQuestionsAsync(note.Text);
+                    var questions = await aiService.GetQuestionsAsync(note.Text, cancellationToken);
                     return TypedResults.Ok(questions);
                 }
-                catch (AiServiceUnavailableException exception)
+                catch (Exception exception) when (exception is not OperationCanceledException)
                 {
-                    return TypedResults.Problem(
-                        statusCode: StatusCodes.Status503ServiceUnavailable,
-                        title: exception.Message,
-                        detail: exception.Message);
+                    logger.LogError(exception, "AI endpoint ai-1 failed for note {NoteId}", id);
+                    return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
                 }
             })
             .WithName("GenerateNoteQuestions")
@@ -53,7 +57,9 @@ public static class NotesEndpoints
             .WithDescription("Generates exactly five Ukrainian control questions based only on the note text.")
             .Produces<QuestionsResult>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting("ai");
 
         app.MapPost("/api/notes", async Task<Results<Created<NoteResponse>, ValidationProblem>> (
             CreateNoteRequest request,

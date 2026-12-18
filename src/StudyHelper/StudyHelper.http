@@ -43,6 +43,12 @@ Content-Type: application/json
 
 ###
 
+### Evaluate AI question generation (Development only)
+GET {{StudyHelper_HostAddress}}/ai/eval
+Accept: application/json
+
+###
+
 ### Create a note
 POST {{StudyHelper_HostAddress}}/api/notes
 Content-Type: application/json

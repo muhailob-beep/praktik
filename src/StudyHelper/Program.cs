@@ -1,33 +1,54 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Http.Resilience;
 using OllamaSharp;
 using StudyHelper.Api.Ai;
 using StudyHelper.Endpoints;
+using StudyHelper.Eval;
 using StudyHelper.Repositories;
 using StudyHelper.Services;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("ai", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 10;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+    });
+});
 builder.Services.AddSingleton<INoteRepository, JsonNoteRepository>();
 builder.Services.AddSingleton<INoteService, NoteService>();
+builder.Services
+    .AddHttpClient("ollama", (serviceProvider, client) =>
+    {
+        var endpoint = serviceProvider.GetRequiredService<IConfiguration>()["Ollama:Endpoint"]
+            ?? throw new InvalidOperationException("Configuration value 'Ollama:Endpoint' is required.");
+        client.BaseAddress = new Uri(endpoint);
+        client.Timeout = Timeout.InfiniteTimeSpan;
+    })
+    .AddStandardResilienceHandler(options =>
+    {
+        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(4);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(3);
+        options.Retry.MaxRetryAttempts = 2;
+    });
 builder.Services.AddSingleton<IChatClient>(serviceProvider =>
 {
     var configuration = serviceProvider.GetRequiredService<IConfiguration>();
-    var endpoint = configuration["Ollama:Endpoint"]
-        ?? throw new InvalidOperationException("Configuration value 'Ollama:Endpoint' is required.");
     var chatModel = configuration["Ollama:ChatModel"]
         ?? throw new InvalidOperationException("Configuration value 'Ollama:ChatModel' is required.");
 
-    var httpClient = new HttpClient
-    {
-        BaseAddress = new Uri(endpoint),
-        Timeout = TimeSpan.FromMinutes(3)
-    };
-
-    return new OllamaApiClient(httpClient, chatModel);
+    var httpClientFactory = serviceProvider.GetRequiredService<IHttpClientFactory>();
+    return new OllamaApiClient(httpClientFactory.CreateClient("ollama"), chatModel);
 });
 builder.Services.AddSingleton<AiService>();
 
@@ -45,6 +66,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 
 app.UseDefaultFiles();
 app.UseStaticFiles();
@@ -70,9 +92,10 @@ app.MapGet("/weatherforecast", () =>
 })
 .WithName("GetWeatherForecast");
 
-app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
+app.MapPost("/ai/ask", async Task<IResult> (
     AskQuestionRequest request,
     AiService aiService,
+    ILogger<Program> logger,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Question))
@@ -82,17 +105,20 @@ app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
             title: "Питання не може бути порожнім.");
     }
 
+    if (request.Question.Length > 1000)
+    {
+        return Results.BadRequest("Text is too long");
+    }
+
     try
     {
         var answer = await aiService.AskWithContextAsync(request.Question, ct: ct);
         return TypedResults.Ok(answer);
     }
-    catch (AiServiceUnavailableException exception)
+    catch (Exception exception) when (exception is not OperationCanceledException)
     {
-        return TypedResults.Problem(
-            statusCode: StatusCodes.Status503ServiceUnavailable,
-            title: exception.Message,
-            detail: exception.Message);
+        logger.LogError(exception, "AI endpoint ai-2 failed");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
     }
 })
 .WithName("AskWithContext")
@@ -100,11 +126,13 @@ app.MapPost("/ai/ask", async Task<Results<Ok<string>, ProblemHttpResult>> (
 .WithDescription("Answers in Ukrainian using matching note context without inventing facts.")
 .Produces<string>(StatusCodes.Status200OK)
 .ProducesProblem(StatusCodes.Status400BadRequest)
-.ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+.Produces(StatusCodes.Status503ServiceUnavailable)
+.RequireRateLimiting("ai");
 
-app.MapPost("/ai/agent", async Task<Results<Ok<AgentRunResponse>, ProblemHttpResult>> (
+app.MapPost("/ai/agent", async Task<IResult> (
     AgentRequest request,
     AgentService agentService,
+    ILogger<Program> logger,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(request.Request))
@@ -114,14 +142,77 @@ app.MapPost("/ai/agent", async Task<Results<Ok<AgentRunResponse>, ProblemHttpRes
             title: "Запит агента не може бути порожнім.");
     }
 
-    var result = await agentService.RunAsync(request.Request, ct);
-    return TypedResults.Ok(result);
+    if (request.Request.Length > 1000)
+    {
+        return Results.BadRequest("Text is too long");
+    }
+
+    try
+    {
+        var result = await agentService.RunAsync(request.Request, ct);
+        return TypedResults.Ok(result);
+    }
+    catch (Exception exception) when (exception is not OperationCanceledException)
+    {
+        logger.LogError(exception, "AI endpoint ai-3 failed");
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
 })
 .WithName("RunAiAgent")
 .WithSummary("Send a task to the AI agent")
 .WithDescription("Runs the learning assistant and returns its response and executed tool actions.")
 .Produces<AgentRunResponse>(StatusCodes.Status200OK)
-.ProducesProblem(StatusCodes.Status400BadRequest);
+.ProducesProblem(StatusCodes.Status400BadRequest)
+.Produces(StatusCodes.Status503ServiceUnavailable)
+.RequireRateLimiting("ai");
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapGet("/ai/eval", async (
+        AiService aiService,
+        ILogger<Program> logger,
+        CancellationToken ct) =>
+    {
+        var casesPath = Path.Combine(AppContext.BaseDirectory, "Eval", "ai1-cases.json");
+        var cases = await File.ReadAllTextAsync(casesPath, ct);
+        var evalCases = System.Text.Json.JsonSerializer.Deserialize<List<EvalCase>>(
+            cases,
+            new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            }) ?? throw new InvalidOperationException("The AI evaluation case file is invalid.");
+
+        var report = new List<string>();
+        var passed = 0;
+        foreach (var evalCase in evalCases)
+        {
+            try
+            {
+                var result = await aiService.GetQuestionsAsync(evalCase.Input, ct);
+                var isPass = result.Questions.Count == 5
+                    && result.Questions.All(question => question.EndsWith('?'));
+                if (isPass)
+                {
+                    passed++;
+                }
+
+                report.Add($"{(isPass ? "PASS" : "FAIL")}: {evalCase.Name}");
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogError(exception, "AI evaluation case {CaseName} failed", evalCase.Name);
+                report.Add($"FAIL: {evalCase.Name}");
+            }
+        }
+
+        report.Add($"Pass rate: {passed}/{evalCases.Count}");
+        return Results.Ok(report);
+    })
+    .WithName("EvaluateAiQuestions")
+    .WithSummary("Evaluate AI question generation against sample cases")
+    .Produces<List<string>>(StatusCodes.Status200OK)
+    .RequireRateLimiting("ai");
+}
 
 app.Run();
 
