@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using OllamaSharp;
+using OllamaSharp.Models;
 using StudyHelper.Api.Ai;
 
 namespace StudyHelper.Services;
@@ -10,7 +12,7 @@ public sealed class AgentService(
     AgentTools tools,
     ILogger<AgentService> logger)
 {
-    public const int MaximumIterationsPerRequest = 5;
+    public const int MaximumIterationsPerRequest = 2;
     private readonly string _systemPrompt = File.ReadAllText(
         Path.Combine(AppContext.BaseDirectory, "Prompts", "ai3-system.txt"));
 
@@ -51,12 +53,13 @@ public sealed class AgentService(
         var chatOptions = new ChatOptions
         {
             Tools = [getToday, searchNotes, createNote],
-            MaxOutputTokens = 500
+            MaxOutputTokens = 200
         };
+        chatOptions.AddOllamaOption(OllamaOption.Think, false);
         var messages = new List<ChatMessage>
         {
             new(ChatRole.System, _systemPrompt),
-            new(ChatRole.User, PromptData.Wrap("user_request", request))
+            new(ChatRole.User, request)
         };
         var actions = new List<AgentAction>();
 
@@ -139,7 +142,7 @@ public sealed class AgentService(
             "Ліміт ітерацій виклику інструментів досягнуто. Заверши відповідь лише на основі вже отриманих результатів."));
         var completion = await chat.GetResponseAsync(
             messages,
-            new ChatOptions { ToolMode = ChatToolMode.None, MaxOutputTokens = 500 },
+            new ChatOptions { ToolMode = ChatToolMode.None, MaxOutputTokens = 200 },
             cancellationToken);
         LogUsage(
             stopwatch,

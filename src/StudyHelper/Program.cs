@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Http.Resilience;
 using OllamaSharp;
+using Polly.Timeout;
 using StudyHelper.Api.Ai;
 using StudyHelper.Endpoints;
 using StudyHelper.Eval;
@@ -36,10 +37,10 @@ builder.Services
     })
     .AddStandardResilienceHandler(options =>
     {
-        options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(90);
-        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(4);
-        options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(3);
-        options.Retry.MaxRetryAttempts = 2;
+        options.AttemptTimeout.Timeout = TimeSpan.FromMinutes(2);
+        options.TotalRequestTimeout.Timeout = TimeSpan.FromMinutes(2);
+        options.CircuitBreaker.SamplingDuration = TimeSpan.FromMinutes(4);
+        options.Retry.DisableFor(HttpMethod.Post);
     });
 builder.Services.AddSingleton<IChatClient>(serviceProvider =>
 {
@@ -152,10 +153,21 @@ app.MapPost("/ai/agent", async Task<IResult> (
         var result = await agentService.RunAsync(request.Request, ct);
         return TypedResults.Ok(result);
     }
+    catch (TimeoutRejectedException exception)
+    {
+        logger.LogWarning(exception, "AI endpoint ai-3 timed out");
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Модель не відповіла вчасно.",
+            detail: "Спробуйте коротший запит або перевірте навантаження Ollama.");
+    }
     catch (Exception exception) when (exception is not OperationCanceledException)
     {
         logger.LogError(exception, "AI endpoint ai-3 failed");
-        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        return TypedResults.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "AI-функція тимчасово недоступна.",
+            detail: "Перевірте, що Ollama запущена й модель доступна. Подробиці помилки записані в журналі сервера.");
     }
 })
 .WithName("RunAiAgent")
@@ -163,7 +175,7 @@ app.MapPost("/ai/agent", async Task<IResult> (
 .WithDescription("Runs the learning assistant and returns its response and executed tool actions.")
 .Produces<AgentRunResponse>(StatusCodes.Status200OK)
 .ProducesProblem(StatusCodes.Status400BadRequest)
-.Produces(StatusCodes.Status503ServiceUnavailable)
+.ProducesProblem(StatusCodes.Status503ServiceUnavailable)
 .RequireRateLimiting("ai");
 
 if (app.Environment.IsDevelopment())

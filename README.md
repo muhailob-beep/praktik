@@ -20,7 +20,7 @@ A web application for students to manage study notes with built-in AI features f
 
 ## How to run
 
-Prerequisites: .NET 10 SDK, Ollama with `qwen3:4b-instruct` and `embeddinggemma`, and PostgreSQL with pgvector configured through `ConnectionStrings:Rag`.
+Prerequisites: .NET 10 SDK, Ollama with `qwen2.5:7b` and `embeddinggemma`, and PostgreSQL with pgvector configured through `ConnectionStrings:Rag`.
 
 1. Start Ollama locally at `127.0.0.1:11434`.
 2. Run the application from the repository root:

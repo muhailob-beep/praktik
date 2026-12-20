@@ -1,12 +1,14 @@
 using System.ComponentModel;
 using System.Globalization;
+using Npgsql;
 
 namespace StudyHelper.Services;
 
 public sealed class AgentTools(
     INoteService noteService,
     EmbeddingService embeddings,
-    VectorStore vectorStore)
+    VectorStore vectorStore,
+    ILogger<AgentTools> logger)
 {
     [Description("Повертає поточну дату у форматі yyyy-MM-dd")]
     public string GetToday() =>
@@ -23,7 +25,17 @@ public sealed class AgentTools(
         }
 
         var vector = await embeddings.CreateAsync(query, cancellationToken);
-        var notes = await vectorStore.SearchAsync(vector, topK: 3, cancellationToken);
+        List<string> notes;
+        try
+        {
+            notes = await vectorStore.SearchAsync(vector, topK: 3, cancellationToken);
+        }
+        catch (NpgsqlException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Could not search notes because PostgreSQL is unavailable");
+            return "База нотаток тимчасово недоступна, тому конспекти не вдалося перевірити.";
+        }
+
         return notes.Count == 0
             ? "Релевантних нотаток не знайдено."
             : string.Join(
